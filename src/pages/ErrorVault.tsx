@@ -38,6 +38,11 @@ export default function ErrorVault() {
           else if (sec.concept_gaps > 0) type = 'Concept';
           else if (sec.time_pressure_errors > 0) type = 'Time';
 
+          const mockDate = new Date(mock.attempted_at);
+          const todayDate = new Date();
+          const diffTime = Math.abs(todayDate.getTime() - mockDate.getTime());
+          const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+
           list.push({
             mockId: mock.id,
             mockName: mock.mock_name,
@@ -46,7 +51,8 @@ export default function ErrorVault() {
             sectionName: sec.section_name,
             notes: sec.mistake_notes,
             mastered: sec.mastered_mistakes || false,
-            type: type
+            type: type,
+            daysAgo: diffDays
           });
         }
       });
@@ -160,7 +166,15 @@ export default function ErrorVault() {
                            {mistake.sectionName}
                          </span>
                       </div>
-                      <h4 className="text-xs text-slate-500 font-medium">{mistake.mockName} • {mistake.date}</h4>
+                      <div className="flex items-center space-x-2">
+                        <h4 className="text-xs text-slate-500 font-medium">{mistake.mockName} • {mistake.date}</h4>
+                        {!mistake.mastered && (mistake.daysAgo === 3 || mistake.daysAgo === 7 || mistake.daysAgo === 21) && (
+                          <span className="flex items-center space-x-1 text-[10px] font-bold bg-amber-500/20 text-amber-400 px-2 py-0.5 rounded-full animate-pulse">
+                            <Clock className="w-3 h-3" />
+                            <span>DUE FOR REVIEW</span>
+                          </span>
+                        )}
+                      </div>
                    </div>
                    <button 
                      onClick={() => toggleMastered(mistake)}

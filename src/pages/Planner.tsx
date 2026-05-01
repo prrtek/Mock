@@ -16,6 +16,7 @@ export default function Planner() {
   const [tasks, setTasks] = useState<Task[]>([]);
   const [newTaskText, setNewTaskText] = useState('');
   const [recentMocks, setRecentMocks] = useState<MockRecord[]>([]);
+  const [allMocks, setAllMocks] = useState<MockRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [studyHours, setStudyHours] = useState<number>(0);
   const [historyLogs, setHistoryLogs] = useState<StudyLog[]>([]);
@@ -23,14 +24,19 @@ export default function Planner() {
   const today = new Date().toISOString().split('T')[0];
 
   useEffect(() => {
-    // Fetch recent mocks for recommendations
     const fetchMocks = async () => {
       try {
-        const q = query(collection(db, 'mocks'), orderBy('attempted_at', 'desc'), limit(3));
-        const snap = await getDocs(q);
-        const mocks: MockRecord[] = [];
-        snap.forEach(d => mocks.push({ id: d.id, ...d.data() } as MockRecord));
-        setRecentMocks(mocks);
+        const qRecent = query(collection(db, 'mocks'), orderBy('attempted_at', 'desc'), limit(3));
+        const snapRecent = await getDocs(qRecent);
+        const mocksRecent: MockRecord[] = [];
+        snapRecent.forEach(d => mocksRecent.push({ id: d.id, ...d.data() } as MockRecord));
+        setRecentMocks(mocksRecent);
+
+        const qAll = query(collection(db, 'mocks'), orderBy('attempted_at', 'desc'));
+        const snapAll = await getDocs(qAll);
+        const mocksAll: MockRecord[] = [];
+        snapAll.forEach(d => mocksAll.push({ id: d.id, ...d.data() } as MockRecord));
+        setAllMocks(mocksAll);
       } catch (e) {
         console.error(e);
       } finally {
@@ -153,6 +159,32 @@ export default function Planner() {
     }));
   }, [historyLogs]);
 
+  const srsTasks = useMemo(() => {
+    const tasks: { mockName: string; sectionName: string; notes: string; daysAgo: number }[] = [];
+    const todayDate = new Date(today);
+    
+    allMocks.forEach(mock => {
+      const mockDate = new Date(mock.attempted_at);
+      const diffTime = Math.abs(todayDate.getTime() - mockDate.getTime());
+      const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+
+      // Spaced Repetition Intervals: 3, 7, 21 days
+      if (diffDays === 3 || diffDays === 7 || diffDays === 21) {
+        mock.sections.forEach(sec => {
+          if (sec.mistake_notes && sec.mistake_notes.trim() && !sec.mastered_mistakes) {
+            tasks.push({
+              mockName: mock.mock_name,
+              sectionName: sec.section_name,
+              notes: sec.mistake_notes,
+              daysAgo: diffDays
+            });
+          }
+        });
+      }
+    });
+    return tasks;
+  }, [allMocks, today]);
+
   if (loading) {
     return <div className="flex items-center justify-center h-64"><div className="animate-pulse text-indigo-400">Organizing your day...</div></div>;
   }
@@ -251,7 +283,29 @@ export default function Planner() {
               </form>
 
               <div className="space-y-3 flex-1 overflow-y-auto pr-2 custom-scrollbar">
-                 {tasks.length > 0 ? (
+                 {/* Auto-Scheduled SRS Tasks */}
+                 {srsTasks.map((srs, idx) => (
+                   <div key={`srs-${idx}`} className="group flex items-start justify-between p-5 rounded-2xl bg-indigo-900/20 border border-indigo-500/30 transition-all duration-300">
+                      <div className="flex items-start space-x-4 flex-1">
+                         <div className="mt-1">
+                           <BrainCircuit className="w-5 h-5 text-indigo-400" />
+                         </div>
+                         <div>
+                           <div className="flex items-center space-x-2 mb-1">
+                             <span className="text-[10px] font-bold bg-indigo-500/20 text-indigo-400 px-2 py-0.5 rounded uppercase tracking-wider">Auto-Revision</span>
+                             <span className="text-[10px] text-slate-400 font-medium">from {srs.daysAgo} days ago</span>
+                           </div>
+                           <span className="text-lg text-slate-200 font-medium block">
+                             Review: {srs.sectionName} Mistakes
+                           </span>
+                           <p className="text-sm text-slate-400 italic mt-1">"{srs.notes}"</p>
+                         </div>
+                      </div>
+                   </div>
+                 ))}
+
+                 {/* Manual Tasks */}
+                 {tasks.length > 0 || srsTasks.length > 0 ? (
                    tasks.map(task => (
                      <div key={task.id} className="group flex items-center justify-between p-5 rounded-2xl bg-[#0f172a]/50 border border-slate-800 hover:border-indigo-500/30 transition-all duration-300">
                         <div className="flex items-center space-x-4 cursor-pointer flex-1" onClick={() => toggleTask(task)}>
