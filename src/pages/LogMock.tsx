@@ -31,6 +31,7 @@ const formSchema = z.object({
   attempted_at: z.string().min(1, "Date is required"),
   percentile: z.coerce.number().min(0).max(100).optional().or(z.literal('')),
   overall_rank: z.coerce.number().min(1).optional().or(z.literal('')),
+  result_url: z.string().url("Please enter a valid URL").optional().or(z.literal('')),
   notes: z.string().optional(),
   sections: z.array(sectionSchema)
 });
@@ -126,6 +127,7 @@ export default function LogMock() {
         attempted_at: data.attempted_at,
         percentile: data.percentile === '' ? null : data.percentile,
         overall_rank: data.overall_rank === '' ? null : data.overall_rank,
+        result_url: data.result_url || '',
         notes: data.notes || '',
         sections: processedSections,
         total_attempted: totalAttempted,
@@ -236,6 +238,17 @@ export default function LogMock() {
                 placeholder="e.g. 1500"
                 className="w-full bg-[#0f172a] border border-slate-700 rounded-lg px-4 py-2 text-white focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
               />
+            </div>
+
+            <div className="md:col-span-2">
+              <label className="block text-sm font-medium text-slate-300 mb-1">Result / Analysis URL (Optional)</label>
+              <input 
+                type="url"
+                {...register("result_url")}
+                placeholder="https://testbook.com/analysis/..."
+                className="w-full bg-[#0f172a] border border-slate-700 rounded-lg px-4 py-2 text-white focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
+              />
+              {errors.result_url && <p className="text-red-400 text-sm mt-1">{errors.result_url.message}</p>}
             </div>
           </div>
         </div>

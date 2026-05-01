@@ -5,7 +5,7 @@ import { doc, getDoc } from 'firebase/firestore';
 import { SEEDED_EXAMS } from '../lib/seededExams';
 import type { MockRecord, UserTarget } from '../types';
 import { PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
-import { ArrowLeft, Clock, AlertTriangle, CheckCircle2, XCircle } from 'lucide-react';
+import { ArrowLeft, Clock, AlertTriangle, CheckCircle2, XCircle, ExternalLink } from 'lucide-react';
 
 const COLORS = ['#10b981', '#f43f5e', '#64748b']; // Correct, Wrong, Skipped
 const ERROR_COLORS = ['#f43f5e', '#fbbf24', '#818cf8']; // Silly, Concept, Time
@@ -106,10 +106,21 @@ export default function MockDetails() {
         <Link to="/history" className="text-slate-400 hover:text-white mr-4 transition-colors">
           <ArrowLeft className="w-6 h-6" />
         </Link>
-        <div>
+        <div className="flex-1">
           <h2 className="text-3xl font-bold text-white tracking-tight">{mock.mock_name}</h2>
           <p className="text-slate-400 mt-1">{examConfig?.exam_name} • Attempted on {mock.attempted_at}</p>
         </div>
+        {mock.result_url && (
+          <a 
+            href={mock.result_url} 
+            target="_blank" 
+            rel="noopener noreferrer"
+            className="flex items-center space-x-2 bg-indigo-600/20 text-indigo-400 px-4 py-2 rounded-lg border border-indigo-500/30 hover:bg-indigo-600/30 transition-all font-bold"
+          >
+            <ExternalLink className="w-4 h-4" />
+            <span>View Analysis</span>
+          </a>
+        )}
       </div>
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">

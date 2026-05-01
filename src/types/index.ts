@@ -44,6 +44,7 @@ export interface MockRecord {
   attempted_at: string; // ISO date string
   percentile?: number;
   overall_rank?: number;
+  result_url?: string;
   notes?: string;
   sections: MockSection[];
   
