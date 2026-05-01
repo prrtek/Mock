@@ -1,8 +1,9 @@
 import { useState, useEffect, useMemo } from 'react';
 import { db } from '../lib/firebase';
-import { collection, query, orderBy, limit, getDocs, addDoc, deleteDoc, doc, updateDoc, onSnapshot, where } from 'firebase/firestore';
-import type { MockRecord } from '../types';
-import { ClipboardList, Plus, Trash2, CheckCircle2, Circle, BrainCircuit, Timer, Star } from 'lucide-react';
+import { collection, query, orderBy, limit, getDocs, addDoc, deleteDoc, doc, updateDoc, onSnapshot, where, setDoc, getDoc } from 'firebase/firestore';
+import type { MockRecord, StudyLog } from '../types';
+import { ClipboardList, Plus, Trash2, CheckCircle2, BrainCircuit, Timer, Star, BarChart as BarChartIcon } from 'lucide-react';
+import { BarChart, Bar, XAxis, Tooltip, ResponsiveContainer, Cell } from 'recharts';
 
 interface Task {
   id: string;
@@ -17,6 +18,7 @@ export default function Planner() {
   const [recentMocks, setRecentMocks] = useState<MockRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [studyHours, setStudyHours] = useState<number>(0);
+  const [historyLogs, setHistoryLogs] = useState<StudyLog[]>([]);
 
   const today = new Date().toISOString().split('T')[0];
 
@@ -37,6 +39,24 @@ export default function Planner() {
     };
     fetchMocks();
 
+    // Fetch today's study hours
+    const fetchTodayStudy = async () => {
+      const docRef = doc(db, 'study_logs', today);
+      const snap = await getDoc(docRef);
+      if (snap.exists()) {
+        setStudyHours(snap.data().hours);
+      }
+    };
+    fetchTodayStudy();
+
+    // Listen for study logs (last 7 days)
+    const qLogs = query(collection(db, 'study_logs'), orderBy('date', 'desc'), limit(7));
+    const unsubLogs = onSnapshot(qLogs, (snap) => {
+      const logs: StudyLog[] = [];
+      snap.forEach(d => logs.push({ id: d.id, ...d.data() } as StudyLog));
+      setHistoryLogs(logs.reverse());
+    });
+
     // Listen for tasks for today
     const qTasks = query(collection(db, 'tasks'), where('date', '==', today));
     const unsubscribe = onSnapshot(qTasks, (snap) => {
@@ -45,8 +65,24 @@ export default function Planner() {
       setTasks(taskList);
     });
 
-    return () => unsubscribe();
+    return () => {
+      unsubscribe();
+      unsubLogs();
+    };
   }, [today]);
+
+  const updateStudyHours = async (val: number) => {
+    const newVal = Math.max(0, val);
+    setStudyHours(newVal);
+    try {
+      await setDoc(doc(db, 'study_logs', today), {
+        date: today,
+        hours: newVal
+      });
+    } catch (e) {
+      console.error(e);
+    }
+  };
 
   const addTask = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -84,7 +120,6 @@ export default function Planner() {
   const recommendation = useMemo(() => {
     if (recentMocks.length === 0) return "Log a few mocks to get smart study recommendations.";
     
-    // Analyze weakest section across last 3 mocks
     const sections: Record<string, { acc: number, count: number, name: string }> = {};
     recentMocks.forEach(m => {
       m.sections.forEach(sec => {
@@ -110,12 +145,20 @@ export default function Planner() {
     }
   }, [recentMocks]);
 
+  const chartData = useMemo(() => {
+    return historyLogs.map(log => ({
+      day: log.date.split('-')[2],
+      hours: log.hours,
+      fullDate: log.date
+    }));
+  }, [historyLogs]);
+
   if (loading) {
     return <div className="flex items-center justify-center h-64"><div className="animate-pulse text-indigo-400">Organizing your day...</div></div>;
   }
 
   return (
-    <div className="max-w-4xl mx-auto space-y-8 animate-in fade-in duration-500 pb-12">
+    <div className="max-w-6xl mx-auto space-y-8 animate-in fade-in duration-500 pb-12">
       <header>
         <h2 className="text-3xl font-bold text-white tracking-tight flex items-center">
           <ClipboardList className="w-8 h-8 mr-3 text-indigo-400" />
@@ -124,10 +167,10 @@ export default function Planner() {
         <p className="text-slate-400 mt-1">Plan your preparation based on your actual performance.</p>
       </header>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
         
-        {/* Smart Recommendation */}
-        <div className="lg:col-span-1 space-y-6">
+        {/* Left Column: Stats & Recommendation */}
+        <div className="lg:col-span-4 space-y-6">
            <div className="bg-gradient-to-br from-indigo-900/40 to-[#1e293b] p-6 rounded-xl border border-indigo-500/20 shadow-sm relative overflow-hidden">
               <BrainCircuit className="absolute top-4 right-4 w-12 h-12 text-indigo-500/20" />
               <h3 className="text-sm font-bold text-indigo-400 uppercase tracking-widest mb-4">Smart Focus</h3>
@@ -142,22 +185,56 @@ export default function Planner() {
                 Study Timer
               </h3>
               <div className="text-center space-y-4">
-                 <p className="text-4xl font-black text-white">{studyHours}<span className="text-lg font-normal text-slate-500 ml-1">hrs</span></p>
-                 <div className="flex items-center justify-center space-x-2">
-                    <button onClick={() => setStudyHours(Math.max(0, studyHours - 0.5))} className="w-10 h-10 rounded-full bg-slate-800 flex items-center justify-center hover:bg-slate-700">-</button>
-                    <button onClick={() => setStudyHours(studyHours + 0.5)} className="w-10 h-10 rounded-full bg-indigo-600 flex items-center justify-center hover:bg-indigo-500">+</button>
+                 <p className="text-5xl font-black text-white">{studyHours}<span className="text-lg font-normal text-slate-500 ml-1">hrs</span></p>
+                 <div className="flex items-center justify-center space-x-4">
+                    <button onClick={() => updateStudyHours(studyHours - 0.5)} className="w-12 h-12 rounded-full bg-slate-800 text-white text-xl font-bold flex items-center justify-center hover:bg-slate-700 transition-colors">-</button>
+                    <button onClick={() => updateStudyHours(studyHours + 0.5)} className="w-12 h-12 rounded-full bg-indigo-600 text-white text-xl font-bold flex items-center justify-center hover:bg-indigo-500 transition-colors shadow-lg shadow-indigo-500/20">+</button>
                  </div>
-                 <p className="text-xs text-slate-500">Log your active study hours here.</p>
+                 <p className="text-xs text-slate-500">Log your active study hours for today.</p>
               </div>
+           </div>
+
+           {/* Study Hours Chart */}
+           <div className="bg-[#1e293b] p-6 rounded-xl border border-slate-700 shadow-sm">
+              <h3 className="text-sm font-bold text-indigo-400 uppercase tracking-widest mb-6 flex items-center">
+                <BarChartIcon className="w-4 h-4 mr-2" />
+                Weekly Intensity
+              </h3>
+              <div className="h-48 w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={chartData}>
+                    <XAxis dataKey="day" hide />
+                    <Tooltip 
+                      cursor={{fill: 'transparent'}}
+                      contentStyle={{ backgroundColor: '#0f172a', borderColor: '#334155', borderRadius: '8px' }}
+                      labelStyle={{ color: '#94a3b8' }}
+                      itemStyle={{ color: '#818cf8' }}
+                      labelFormatter={(_, items) => items[0]?.payload.fullDate}
+                    />
+                    <Bar dataKey="hours" radius={[4, 4, 0, 0]}>
+                      {chartData.map((entry, index) => (
+                        <Cell key={`cell-${index}`} fill={entry.fullDate === today ? '#818cf8' : '#334155'} />
+                      ))}
+                    </Bar>
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+              <p className="text-[10px] text-center text-slate-500 mt-4 uppercase tracking-tighter">Daily Hours (Last 7 Days)</p>
            </div>
         </div>
 
-        {/* Task List */}
-        <div className="lg:col-span-2 space-y-6">
-           <div className="bg-[#1e293b] p-8 rounded-xl border border-slate-700 shadow-sm min-h-[400px] flex flex-col">
+        {/* Right Column: Tasks */}
+        <div className="lg:col-span-8 space-y-6">
+           <div className="bg-[#1e293b] p-8 rounded-xl border border-slate-700 shadow-sm min-h-[500px] flex flex-col">
               <div className="flex items-center justify-between mb-8">
-                <h3 className="text-xl font-bold text-white">Tasks for Today</h3>
-                <span className="text-xs font-medium text-slate-500">{today}</span>
+                <div>
+                  <h3 className="text-2xl font-bold text-white">Tasks for Today</h3>
+                  <p className="text-slate-500 text-sm mt-1">What's on your mission list?</p>
+                </div>
+                <div className="text-right">
+                  <span className="text-xs font-bold text-slate-500 uppercase block tracking-widest">Date</span>
+                  <span className="text-white font-medium">{today}</span>
+                </div>
               </div>
 
               <form onSubmit={addTask} className="relative mb-8">
@@ -166,33 +243,39 @@ export default function Planner() {
                   value={newTaskText}
                   onChange={(e) => setNewTaskText(e.target.value)}
                   placeholder="Add a new task (e.g. Solve 20 Quant questions)"
-                  className="w-full bg-[#0f172a] border border-slate-700 rounded-xl pl-6 pr-14 py-4 text-white focus:outline-none focus:border-indigo-500 transition-all shadow-inner"
+                  className="w-full bg-[#0f172a] border border-slate-700 rounded-xl pl-6 pr-14 py-4 text-white focus:outline-none focus:border-indigo-500 transition-all shadow-inner text-lg"
                 />
-                <button type="submit" className="absolute right-3 top-2.5 p-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-500 transition-colors">
-                   <Plus className="w-5 h-5" />
+                <button type="submit" className="absolute right-3 top-3 p-2.5 bg-indigo-600 text-white rounded-lg hover:bg-indigo-500 transition-colors shadow-lg">
+                   <Plus className="w-6 h-6" />
                 </button>
               </form>
 
-              <div className="space-y-3 flex-1">
+              <div className="space-y-3 flex-1 overflow-y-auto pr-2 custom-scrollbar">
                  {tasks.length > 0 ? (
                    tasks.map(task => (
-                     <div key={task.id} className="group flex items-center justify-between p-4 rounded-xl bg-[#0f172a]/50 border border-slate-800 hover:border-slate-700 transition-all">
-                        <div className="flex items-center space-x-4 cursor-pointer" onClick={() => toggleTask(task)}>
-                           {task.completed ? <CheckCircle2 className="w-5 h-5 text-emerald-400" /> : <Circle className="w-5 h-5 text-slate-600" />}
-                           <span className={`text-slate-300 font-medium ${task.completed ? 'line-through opacity-40' : ''}`}>
+                     <div key={task.id} className="group flex items-center justify-between p-5 rounded-2xl bg-[#0f172a]/50 border border-slate-800 hover:border-indigo-500/30 transition-all duration-300">
+                        <div className="flex items-center space-x-4 cursor-pointer flex-1" onClick={() => toggleTask(task)}>
+                           <div className="relative">
+                             {task.completed ? (
+                               <div className="bg-emerald-500 rounded-full p-1"><CheckCircle2 className="w-5 h-5 text-white" /></div>
+                             ) : (
+                               <div className="border-2 border-slate-700 rounded-full w-7 h-7 hover:border-indigo-500 transition-colors"></div>
+                             )}
+                           </div>
+                           <span className={`text-lg text-slate-200 transition-all ${task.completed ? 'line-through opacity-40 italic' : 'font-medium'}`}>
                              {task.text}
                            </span>
                         </div>
-                        <button onClick={() => deleteTask(task.id)} className="p-1 text-slate-600 hover:text-red-400 opacity-0 group-hover:opacity-100 transition-opacity">
-                           <Trash2 className="w-4 h-4" />
+                        <button onClick={() => deleteTask(task.id)} className="p-2 text-slate-600 hover:text-red-400 opacity-0 group-hover:opacity-100 transition-opacity">
+                           <Trash2 className="w-5 h-5" />
                         </button>
                      </div>
                    ))
                  ) : (
-                   <div className="flex flex-col items-center justify-center py-12 text-slate-600 text-center">
-                      <Star className="w-12 h-12 mb-4 opacity-10" />
-                      <p className="text-sm italic">"The secret of getting ahead is getting started."</p>
-                      <p className="text-xs mt-2">Add your first task above to begin.</p>
+                   <div className="flex flex-col items-center justify-center py-20 text-slate-600 text-center">
+                      <Star className="w-16 h-16 mb-6 opacity-10 animate-pulse" />
+                      <p className="text-lg italic font-medium">"Small steps lead to big destinations."</p>
+                      <p className="text-sm mt-2 opacity-50">Add your first task above to begin your study session.</p>
                    </div>
                  )}
               </div>

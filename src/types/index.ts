@@ -65,3 +65,9 @@ export interface UserTarget {
   exam_date?: string;
   updated_at: string;
 }
+
+export interface StudyLog {
+  id?: string;
+  date: string;
+  hours: number;
+}
