@@ -9,6 +9,7 @@ import Compare from "./pages/Compare";
 import Planner from "./pages/Planner";
 import Motivation from "./pages/Motivation";
 import ErrorVault from "./pages/ErrorVault";
+import Strategy from "./pages/Strategy";
 
 function App() {
   return (
@@ -23,6 +24,7 @@ function App() {
         <Route path="/planner" element={<Planner />} />
         <Route path="/motivation" element={<Motivation />} />
         <Route path="/vault" element={<ErrorVault />} />
+        <Route path="/strategy" element={<Strategy />} />
       </Route>
     </Routes>
   );

@@ -1,5 +1,5 @@
 import { Outlet, Link } from "react-router-dom";
-import { LayoutDashboard, PenTool, Settings, LogOut, History, Scale, ClipboardList, Sparkles, BookOpen } from "lucide-react";
+import { LayoutDashboard, PenTool, Settings, LogOut, History, Scale, ClipboardList, Sparkles, BookOpen, Zap } from "lucide-react";
 
 export function MainLayout() {
   return (
@@ -38,7 +38,11 @@ export function MainLayout() {
             <BookOpen size={20} />
             <span>Error Vault</span>
           </Link>
-          <Link to="/settings" className="flex items-center space-x-3 px-3 py-2.5 rounded-lg hover:bg-slate-700/50 text-slate-300 transition-colors">
+          <Link to="/strategy" className="flex items-center space-x-3 px-3 py-2.5 rounded-lg hover:bg-amber-500/10 text-amber-400 transition-colors border border-transparent hover:border-amber-500/20">
+            <Zap size={20} />
+            <span className="font-bold">Strategy Engine</span>
+          </Link>
+          <Link to="/settings" className="flex items-center space-x-3 px-3 py-2.5 rounded-lg hover:bg-slate-700/50 text-slate-300 transition-colors mt-4">
             <Settings size={20} />
             <span>Settings</span>
           </Link>
