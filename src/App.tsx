@@ -10,6 +10,7 @@ import Planner from "./pages/Planner";
 import Motivation from "./pages/Motivation";
 import ErrorVault from "./pages/ErrorVault";
 import Strategy from "./pages/Strategy";
+import Syllabus from "./pages/Syllabus";
 
 function App() {
   return (
@@ -25,6 +26,7 @@ function App() {
         <Route path="/motivation" element={<Motivation />} />
         <Route path="/vault" element={<ErrorVault />} />
         <Route path="/strategy" element={<Strategy />} />
+        <Route path="/syllabus" element={<Syllabus />} />
       </Route>
     </Routes>
   );
