@@ -52,7 +52,9 @@ export const SSC_CGL_SYLLABUS: SyllabusTopic[] = [
   { id: 'e_reading_comp', name: 'Reading Comprehension', subject: 'english', highYield: true },
 
   // --- General Awareness ---
-  { id: 'g_history', name: 'History (Ancient, Medieval, Modern)', subject: 'ga', highYield: true },
+  { id: 'g_history', name: 'History (Ancient)', subject: 'ga', highYield: true },
+  { id: 'g_histor', name: 'History (Medieval)', subject: 'ga', highYield: false },
+  { id: 'g_histoy', name: 'History (Modern)', subject: 'ga', highYield: true },
   { id: 'g_polity', name: 'Polity & Constitution', subject: 'ga', highYield: true },
   { id: 'g_geography', name: 'Geography (Indian & World)', subject: 'ga', highYield: true },
   { id: 'g_economy', name: 'Economics & Five Year Plans', subject: 'ga', highYield: false },

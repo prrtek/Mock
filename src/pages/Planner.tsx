@@ -2,8 +2,9 @@ import { useState, useEffect, useMemo } from 'react';
 import { db } from '../lib/firebase';
 import { collection, query, orderBy, limit, getDocs, addDoc, deleteDoc, doc, updateDoc, onSnapshot, where, setDoc, getDoc } from 'firebase/firestore';
 import type { MockRecord, StudyLog } from '../types';
-import { ClipboardList, Plus, Trash2, CheckCircle2, BrainCircuit, Timer, Star, BarChart as BarChartIcon } from 'lucide-react';
+import { ClipboardList, Plus, Trash2, CheckCircle2, BrainCircuit, Timer, Star, BarChart as BarChartIcon, BookOpen } from 'lucide-react';
 import { BarChart, Bar, XAxis, Tooltip, ResponsiveContainer, Cell } from 'recharts';
+import { SSC_CGL_SYLLABUS, type SyllabusTopic } from '../lib/syllabusData';
 
 interface Task {
   id: string;
@@ -20,6 +21,7 @@ export default function Planner() {
   const [loading, setLoading] = useState(true);
   const [studyHours, setStudyHours] = useState<number>(0);
   const [historyLogs, setHistoryLogs] = useState<StudyLog[]>([]);
+  const [learningTopics, setLearningTopics] = useState<SyllabusTopic[]>([]);
 
   const today = new Date().toISOString().split('T')[0];
 
@@ -54,6 +56,22 @@ export default function Planner() {
       }
     };
     fetchTodayStudy();
+
+    // Fetch syllabus progress for 'learning' tasks
+    const fetchSyllabusProgress = async () => {
+      try {
+        const docRef = doc(db, 'user_data', 'syllabus_progress');
+        const snap = await getDoc(docRef);
+        if (snap.exists()) {
+          const progress = snap.data() as Record<string, number>;
+          const learning = SSC_CGL_SYLLABUS.filter(t => progress[t.id] === 1);
+          setLearningTopics(learning);
+        }
+      } catch (e) {
+        console.error(e);
+      }
+    };
+    fetchSyllabusProgress();
 
     // Listen for study logs (last 7 days)
     const qLogs = query(collection(db, 'study_logs'), orderBy('date', 'desc'), limit(7));
@@ -304,8 +322,28 @@ export default function Planner() {
                    </div>
                  ))}
 
+                 {/* Syllabus Learning Tasks */}
+                 {learningTopics.map((topic, idx) => (
+                   <div key={`learning-${idx}`} className="group flex items-start justify-between p-5 rounded-2xl bg-amber-900/20 border border-amber-500/30 transition-all duration-300">
+                      <div className="flex items-start space-x-4 flex-1">
+                         <div className="mt-1">
+                           <BookOpen className="w-5 h-5 text-amber-400" />
+                         </div>
+                         <div>
+                           <div className="flex items-center space-x-2 mb-1">
+                             <span className="text-[10px] font-bold bg-amber-500/20 text-amber-400 px-2 py-0.5 rounded uppercase tracking-wider">Syllabus Focus</span>
+                           </div>
+                           <span className="text-lg text-slate-200 font-medium block">
+                             Study: {topic.name}
+                           </span>
+                           <p className="text-sm text-slate-400 italic mt-1">Marked as "Learning" in Syllabus Matrix</p>
+                         </div>
+                      </div>
+                   </div>
+                 ))}
+
                  {/* Manual Tasks */}
-                 {tasks.length > 0 || srsTasks.length > 0 ? (
+                 {tasks.length > 0 || srsTasks.length > 0 || learningTopics.length > 0 ? (
                    tasks.map(task => (
                      <div key={task.id} className="group flex items-center justify-between p-5 rounded-2xl bg-[#0f172a]/50 border border-slate-800 hover:border-indigo-500/30 transition-all duration-300">
                         <div className="flex items-center space-x-4 cursor-pointer flex-1" onClick={() => toggleTask(task)}>
